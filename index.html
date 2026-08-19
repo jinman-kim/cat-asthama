@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="천식기록">
+<meta name="theme-color" content="#141C27">
+<title>고양이 천식 기록</title>
+<style>
+  :root{
+    --ground:#141C27; --panel:#1D2735; --hi:#25313F; --line:#31414F;
+    --text:#E9EFF5; --dim:#8FA1B3; --faint:#5E7185;
+    --calm:#6FD3C0; --watch:#F0B44B; --urgent:#F0705C; --oxy:#7BAEE8;
+    --mono:'SF Mono','JetBrains Mono','Roboto Mono',ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--ground)}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',Pretendard,
+      'Malgun Gothic','Noto Sans KR','Segoe UI',sans-serif;
+    color:var(--text); -webkit-text-size-adjust:100%;
+  }
+  #app{max-width:480px;margin:0 auto;padding:20px 16px 110px}
+  button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+  input,textarea{font:inherit;border:0;outline:0;background:var(--hi);color:var(--text);
+    border-radius:12px;padding:10px 12px;width:100%}
+  input::placeholder,textarea::placeholder{color:var(--faint)}
+  input[type=date]{color-scheme:dark;font-family:var(--mono)}
+  textarea{resize:none;line-height:1.6}
+  :focus-visible{outline:2px solid var(--oxy);outline-offset:2px}
+
+  .row{display:flex;align-items:center;gap:8px}
+  .between{display:flex;align-items:center;justify-content:space-between}
+  .card{background:var(--panel);border-radius:18px;padding:16px;margin-bottom:14px}
+  .cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:10px}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .dim{color:var(--dim)} .faint{color:var(--faint)}
+  .xs{font-size:12px} .sm{font-size:14px}
+  .wrap{display:flex;flex-wrap:wrap;gap:8px}
+
+  .chip{border-radius:999px;padding:9px 14px;font-size:14px;background:var(--hi);
+    color:var(--dim);border:1px solid transparent;transition:background .12s}
+  .chip.on{border-color:currentColor}
+
+  .btn{border-radius:14px;padding:14px;width:100%;text-align:center;font-size:15px}
+  .btn-primary{background:var(--oxy);color:var(--ground)}
+  .btn-ok{background:var(--calm);color:var(--ground)}
+  .btn-ghost{background:var(--hi);color:var(--dim)}
+
+  .stepper{display:flex;align-items:center;justify-content:space-between;
+    background:var(--hi);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+  .sbtn{width:38px;height:38px;border-radius:10px;background:var(--panel);
+    color:var(--dim);font-size:19px;line-height:1}
+  .sval{width:52px;text-align:center;font-size:18px;font-family:var(--mono);
+    font-variant-numeric:tabular-nums}
+
+  /* signature: breath counter */
+  #pad{position:relative;width:212px;height:212px;border-radius:50%;
+    background:var(--hi);margin:4px auto;display:grid;place-items:center}
+  #pad svg{position:absolute;inset:0}
+  #ring{transition:stroke-dashoffset 90ms linear}
+  #bcBig{font-family:var(--mono);font-variant-numeric:tabular-nums;line-height:1}
+  .pop{animation:pop .14s ease-out}
+  @keyframes pop{from{transform:scale(1.10)}to{transform:scale(1)}}
+  @media (prefers-reduced-motion:reduce){.pop{animation:none}#ring{transition:none}}
+
+  /* onboarding */
+  .intro{max-width:330px;margin:0 auto;min-height:76vh;display:flex;flex-direction:column;
+    justify-content:center;text-align:center}
+  .orb{width:148px;height:148px;border-radius:50%;margin:0 auto 26px;
+    background:radial-gradient(circle at 50% 45%,rgba(123,174,232,.55),rgba(123,174,232,.05) 70%);
+    animation:breathe 4.4s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:scale(.84);opacity:.7}50%{transform:scale(1.1);opacity:1}}
+  .tapOrb{width:168px;height:168px;border-radius:50%;margin:0 auto;display:grid;place-items:center;
+    background:var(--hi);border:2px solid rgba(123,174,232,.3);
+    animation:breathe2 2.6s ease-in-out infinite}
+  @keyframes breathe2{0%,100%{transform:scale(.9);border-color:rgba(123,174,232,.22)}
+    50%{transform:scale(1.06);border-color:rgba(123,174,232,.72)}}
+  .rise{opacity:0;animation:rise .75s cubic-bezier(.2,.75,.3,1) forwards}
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  .d1{animation-delay:.1s}.d2{animation-delay:.34s}.d3{animation-delay:.58s}
+  .d4{animation-delay:.84s}.d5{animation-delay:1.1s}
+  .introH{font-size:25px;font-weight:600;letter-spacing:-.02em;line-height:1.45;margin:0 0 12px}
+  .introP{font-size:15px;line-height:1.9;color:var(--dim);margin:0 0 22px}
+  @media (prefers-reduced-motion:reduce){
+    .orb,.tapOrb{animation:none}.rise{animation:none;opacity:1}}
+
+  .bar{border-radius:2px;flex:1}
+  .tag{border-radius:999px;padding:4px 9px;font-size:12px}
+
+  nav{position:fixed;left:0;right:0;bottom:0;background:rgba(20,28,39,.94);
+    border-top:1px solid var(--line);backdrop-filter:blur(10px);
+    padding-bottom:env(safe-area-inset-bottom)}
+  nav .inner{max-width:480px;margin:0 auto;display:flex}
+  nav button{flex:1;padding:16px 0;font-size:14px;color:var(--faint)}
+  nav button.on{color:var(--oxy)}
+
+  .sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;
+    display:flex;flex-direction:column;justify-content:flex-end}
+  .sheet{background:var(--panel);border-radius:22px 22px 0 0;padding:20px;
+    max-height:88vh;overflow-y:auto}
+  .lbl{font-size:12px;color:var(--faint);display:block;margin:14px 0 6px}
+  .banner{border-radius:14px;padding:12px;font-size:14px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav><div class="inner">
+  <button data-act="tab:today">호흡</button>
+  <button data-act="tab:oxy">산소·약</button>
+  <button data-act="tab:trend">추세</button>
+  <button data-act="tab:log">기록</button>
+</div></nav>
+
+<script>
+/* ============ storage (localStorage, 안 되면 메모리) ============ */
+var KEY='catAsthma.v1', mem={};
+function load(){ try{ var r=localStorage.getItem(KEY); return r?JSON.parse(r):null; }
+  catch(e){ return mem[KEY]||null; } }
+function save(){ var s=JSON.stringify(D);
+  try{ localStorage.setItem(KEY,s); warn=''; }catch(e){ mem[KEY]=s;
+    warn='이 화면에서는 기록이 임시로만 남습니다. 파일을 브라우저에서 직접 열면 저장됩니다.'; } }
+
+/* ============ 상수 ============ */
+var EFFORT=[
+  {k:'openMouth',l:'개구호흡',s:1},{k:'abdominal',l:'복부호흡',s:1},
+  {k:'cyanosis',l:'잇몸 창백·청색',s:1},{k:'wheeze',l:'쌕쌕거림'},
+  {k:'cough',l:'기침'},{k:'retch',l:'컥컥·헛구역'},
+  {k:'lethargy',l:'무기력'},{k:'hiding',l:'숨어 있음'}];
+var TRIG=[{k:'litter',l:'모래 먼지'},{k:'spray',l:'향·스프레이'},{k:'clean',l:'청소'},
+  {k:'dry',l:'건조'},{k:'stress',l:'스트레스'},{k:'weather',l:'날씨 변화'},{k:'smoke',l:'연기'}];
+var APP=[{k:'good',l:'잘 먹음'},{k:'some',l:'조금'},{k:'none',l:'거부'}];
+
+/* ============ 날짜 ============ */
+function p2(n){return String(n).padStart(2,'0')}
+function dk(d){d=d||new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+function sd(k){return k.slice(5).replace('-','/')}
+function ck(iso){var d=new Date(iso);return p2(d.getHours())+':'+p2(d.getMinutes())}
+function dbetween(a,b){return Math.floor((new Date(a+'T00:00')-new Date(b+'T00:00'))/864e5)}
+function hms(ms){var s=Math.max(0,Math.floor(ms/1000));
+  return p2(Math.floor(s/3600))+':'+p2(Math.floor(s%3600/60))+':'+p2(s%60)}
+
+/* ============ 상태 ============ */
+var DEF={
+  profile:{name:'',since:dk(),phase:'hospital',onboarded:false},
+  settings:{calmMax:30,watchMax:39,sec:15},
+  entries:[],oxySessions:[],oxyActive:null,
+  meds:[{id:'m1',name:'플루티카손 (예방 흡입)',dose:'1퍼프 · 스페이서',times:2},
+        {id:'m2',name:'살부타몰 (응급 흡입)',dose:'필요시 1–2퍼프',times:0},
+        {id:'m3',name:'프레드니솔론 (경구)',dose:'',times:1}],
+  medLog:{}
+};
+var D=load()||JSON.parse(JSON.stringify(DEF));
+D.settings=Object.assign({},DEF.settings,D.settings||{});
+D.profile=Object.assign({},DEF.profile,D.profile||{});
+['entries','oxySessions','meds'].forEach(function(k){ if(!Array.isArray(D[k])) D[k]=DEF[k]; });
+if(!D.medLog) D.medLog={};
+
+var tab='today', warn='', sheet=false, resetArm=false, savedFlash=false, copied=false;
+var draft={bpm:null,effort:[],trig:[],appetite:'',flut:0,salb:0,pred:0};
+var bc={phase:'idle',taps:0,end:0,timer:null};
+var intro={step:0,taps:0};
+var oxyTimer=null;
+
+function st(bpm){ var s=D.settings;
+  if(bpm==null||isNaN(bpm)) return {k:'none',l:'기록 없음',c:'var(--faint)'};
+  if(bpm<=s.calmMax) return {k:'calm',l:'안정',c:'var(--calm)'};
+  if(bpm<=s.watchMax) return {k:'watch',l:'주의',c:'var(--watch)'};
+  return {k:'urgent',l:'위험',c:'var(--urgent)'}; }
+
+/* ============ 유틸 ============ */
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function chip(act,on,label,tone){
+  return '<button class="chip'+(on?' on':'')+'" data-act="'+act+'" style="'+
+    (on?'background:color-mix(in srgb,'+tone+' 15%,transparent);color:'+tone:'')+'">'+label+'</button>'}
+function stepper(field,label,sub,tone,val,step){
+  return '<div class="stepper"><div style="min-width:0"><div class="sm">'+label+'</div>'+
+    '<div class="xs faint">'+sub+'</div></div><div class="row">'+
+    '<button class="sbtn" data-act="step:'+field+':-'+step+'" aria-label="줄이기">−</button>'+
+    '<div class="sval" style="color:'+(val?tone:'var(--faint)')+'">'+val+'</div>'+
+    '<button class="sbtn" data-act="step:'+field+':'+step+'" aria-label="늘리기">+</button>'+
+    '</div></div>'}
+
+/* ============ 화면: 호흡 ============ */
+function viewToday(){
+  var wb=D.entries.filter(function(e){return e.bpm!=null});
+  var last=wb[0], s=st(last?last.bpm:null);
+  var dayNo=dbetween(dk(),D.profile.since);
+  var recent=wb.slice(0,12).reverse();
+  var h='';
+
+  h+='<div style="padding:0 4px 14px">'+
+    '<div class="between"><div class="sm dim">'+(esc(D.profile.name)||'우리 고양이')+
+    '<span class="faint"> · '+(D.profile.phase==='hospital'?'입원':'홈케어')+
+    (dayNo>=0?' D+'+dayNo:'')+'</span></div>'+
+    '<div class="xs" style="color:'+s.c+'">'+s.l+'</div></div>'+
+    '<div class="row" style="align-items:flex-end;gap:12px;margin-top:2px">'+
+      '<div class="num" style="font-size:66px;letter-spacing:-.04em;color:'+s.c+'">'+
+        (last?last.bpm:'––')+'</div>'+
+      '<div style="padding-bottom:9px"><div class="xs dim">분당 호흡수</div>'+
+      '<div class="xs faint">'+(last?sd(last.day)+' '+ck(last.ts):'아직 측정 없음')+'</div></div>'+
+    '</div>'+
+    '<div class="row" style="align-items:flex-end;height:30px;gap:4px;margin-top:10px">'+
+    (recent.length?recent.map(function(e){
+      return '<div class="bar" style="height:'+Math.max(4,Math.min(30,e.bpm/60*30))+
+        'px;background:'+st(e.bpm).c+';opacity:.85"></div>'}).join('')
+      :'<div class="xs faint">측정을 쌓으면 최근 흐름이 여기 보입니다</div>')+
+    '</div>';
+  if(s.k==='urgent') h+='<div class="banner" style="margin-top:12px;background:rgba(240,112,92,.12);'+
+    'color:var(--urgent);border:1px solid rgba(240,112,92,.35)">안정시 호흡수가 '+D.settings.watchMax+
+    '회를 넘었습니다. 계속 이어지거나 개구호흡·복부호흡이 함께 보이면 바로 병원에 연락하세요.</div>';
+  h+='</div>';
+
+  /* 측정 */
+  var R=78, C=2*Math.PI*R;
+  h+='<div class="card"><div class="cap">호흡수 측정</div>'+
+    '<button id="pad" data-act="bc" aria-label="호흡수 측정">'+
+      '<svg viewBox="0 0 200 200" aria-hidden="true">'+
+      '<circle cx="100" cy="100" r="'+R+'" fill="none" stroke="var(--line)" stroke-width="3"></circle>'+
+      '<circle id="ring" cx="100" cy="100" r="'+R+'" fill="none" stroke="var(--faint)" stroke-width="4" '+
+      'stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="0" '+
+      'transform="rotate(-90 100 100)"></circle></svg>'+
+      '<div id="bcBody" style="text-align:center"></div>'+
+    '</button>'+
+    '<div id="bcAfter"></div>'+
+    '<div class="row" style="margin-top:14px">'+
+      '<input id="manual" data-field="manual" inputmode="numeric" placeholder="직접 입력" '+
+      'style="width:104px;text-align:center;font-family:var(--mono)" value="'+
+      (draft.bpm!=null?draft.bpm:'')+'">'+
+      '<div class="xs faint">잘 때 가슴이 오르내리는 걸 한 번으로 셉니다. 정상 대략 16–30</div>'+
+    '</div></div>';
+
+  /* 증상 */
+  h+='<div class="card"><div class="cap">호흡 상태</div><div class="wrap">'+
+    EFFORT.map(function(e){var on=draft.effort.indexOf(e.k)>=0;
+      return chip('chip:effort:'+e.k,on,e.l,e.s?'var(--urgent)':'var(--watch)')}).join('')+'</div>';
+  if(draft.effort.some(function(k){var d=EFFORT.filter(function(x){return x.k===k})[0];return d&&d.s}))
+    h+='<div class="sm" style="margin-top:12px;color:var(--urgent)">'+
+       '응급 징후입니다. 기록만 하지 말고 지금 병원에 연락하세요.</div>';
+  h+='</div>';
+
+  /* 투약 */
+  h+='<div class="card"><div class="cap">투약</div>'+
+    stepper('flut','플루티카손','예방 흡입 · 퍼프','var(--calm)',draft.flut,1)+
+    stepper('salb','살부타몰','응급 흡입 · 퍼프','var(--urgent)',draft.salb,1)+
+    stepper('pred','프레드니솔론','경구 · mg','var(--watch)',draft.pred,0.5)+'</div>';
+
+  /* 컨디션 */
+  h+='<div class="card"><div class="cap">컨디션</div><div class="wrap">'+
+    APP.map(function(a){return chip('chip:appetite:'+a.k,draft.appetite===a.k,a.l,'var(--oxy)')}).join('')+
+    '</div><div class="row" style="margin-top:12px">'+
+    '<input data-field="weight" inputmode="decimal" placeholder="체중" '+
+    'style="width:92px;text-align:center;font-family:var(--mono)" value="'+(draft.weight||'')+'">'+
+    '<span class="xs faint">kg · 재는 날만</span></div></div>';
+
+  /* 자극 */
+  h+='<div class="card"><div class="cap">의심되는 자극</div><div class="wrap">'+
+    TRIG.map(function(t){return chip('chip:trig:'+t.k,draft.trig.indexOf(t.k)>=0,t.l,'var(--watch)')}).join('')+
+    '</div></div>';
+
+  /* 메모 */
+  h+='<div class="card"><div class="cap">'+(D.profile.phase==='hospital'?'메모 · 병원 소견':'메모')+'</div>'+
+    '<textarea data-field="note" rows="2" placeholder="관찰한 것, 시간대, 상황">'+esc(draft.note)+'</textarea>';
+  if(D.profile.phase==='hospital')
+    h+='<textarea data-field="vet" rows="2" style="margin-top:8px;border:1px solid var(--line)" '+
+       'placeholder="면회·통화에서 들은 내용 (산소 농도, 처치, 다음 계획)">'+esc(draft.vet)+'</textarea>';
+  h+='</div>';
+
+  h+='<button class="btn '+(savedFlash?'btn-ok':'btn-primary')+'" data-act="save">'+
+     (savedFlash?'저장했습니다':'기록 저장')+'</button>';
+  return h;
+}
+
+/* 측정 원 내부만 직접 갱신 (전체 재렌더 없이) */
+function paintBC(){
+  var body=document.getElementById('bcBody'), after=document.getElementById('bcAfter'),
+      ring=document.getElementById('ring');
+  if(!body) return;
+  var sec=D.settings.sec, R=78, C=2*Math.PI*R;
+  var left = bc.phase==='running' ? Math.max(0,bc.end-Date.now()) : (bc.phase==='done'?0:sec*1000);
+  var prog = bc.phase==='idle' ? 1 : left/(sec*1000);
+  ring.setAttribute('stroke-dashoffset', (C*(1-prog)).toFixed(1));
+  ring.setAttribute('stroke', bc.phase==='running'?'var(--oxy)':'var(--faint)');
+  var bpm=Math.round(bc.taps*(60/sec));
+  if(bc.phase==='idle'){
+    body.innerHTML='<div class="sm">숨 세기 시작</div><div class="xs faint" style="margin-top:4px">자는 동안 '+sec+'초</div>';
+    after.innerHTML='';
+  }else if(bc.phase==='running'){
+    body.className='pop';
+    body.innerHTML='<div id="bcBig" style="font-size:60px">'+bc.taps+'</div>'+
+      '<div class="xs" style="margin-top:6px;color:var(--oxy)">'+(left/1000).toFixed(1)+'초 · 들이쉴 때 탭</div>';
+    setTimeout(function(){ if(body) body.className=''; },150);
+    after.innerHTML='';
+  }else{
+    body.innerHTML='<div id="bcBig" style="font-size:50px">'+bpm+'</div>'+
+      '<div class="xs faint" style="margin-top:6px">다시 재기</div>';
+    after.innerHTML='<div class="row" style="margin-top:14px">'+
+      '<button class="btn btn-primary" data-act="bc:accept" style="flex:1">'+bpm+' bpm 반영</button>'+
+      '<button class="btn btn-ghost" data-act="bc:discard" style="width:auto;padding:14px 18px">버리기</button></div>';
+  }
+}
+function bcStart(){
+  bc.taps=0; bc.phase='running'; bc.end=Date.now()+D.settings.sec*1000;
+  clearInterval(bc.timer);
+  bc.timer=setInterval(function(){
+    if(Date.now()>=bc.end){ clearInterval(bc.timer); bc.timer=null; bc.phase='done'; }
+    paintBC();
+  },80);
+  paintBC();
+}
+
+/* ============ 화면: 산소·약 ============ */
+function viewOxy(){
+  var today=dk(), h='';
+  h+='<div class="card"><div class="cap">산소방</div>';
+  if(D.oxyActive){
+    var a=D.oxyActive;
+    h+='<div id="oxyClock" class="num" style="font-size:44px;text-align:center;color:var(--oxy)">'+
+      hms(Date.now()-new Date(a.start))+'</div>'+
+      '<div class="xs faint" style="text-align:center;margin-top:6px">'+ck(a.start)+' 입실'+
+      (a.conc?' · '+a.conc+'%':'')+(a.before?' · 입실 전 '+a.before+'bpm':'')+'</div>'+
+      '<div class="row" style="margin-top:14px">'+
+      '<input data-field="oxyAfter" inputmode="numeric" placeholder="나올 때 bpm" '+
+      'style="width:120px;text-align:center;font-family:var(--mono)">'+
+      '<button class="btn" data-act="oxy:stop" style="flex:1;background:var(--hi);'+
+      'color:var(--oxy);border:1px solid rgba(123,174,232,.4)">퇴실 기록</button></div>';
+  }else{
+    h+='<div class="row">'+
+      '<input data-field="oxyBefore" inputmode="numeric" placeholder="입실 전 bpm" '+
+      'style="text-align:center;font-family:var(--mono)">'+
+      '<input data-field="oxyConc" inputmode="numeric" placeholder="설정 %" '+
+      'style="text-align:center;font-family:var(--mono)"></div>'+
+      '<button class="btn btn-primary" data-act="oxy:start" style="margin-top:8px">입실 시작</button>'+
+      '<div class="xs faint" style="margin-top:8px;line-height:1.6">들어가기 전과 나올 때 호흡수를 '+
+      '같이 남기면, 산소가 실제로 도움이 됐는지 숫자로 남습니다.</div>';
+  }
+  var tm=D.oxySessions.filter(function(s){return s.day===today})
+    .reduce(function(a,s){return a+(new Date(s.end)-new Date(s.start))/6e4},0);
+  h+='<div class="between" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">'+
+    '<span class="xs faint">오늘 누적</span><span class="num">'+Math.round(tm)+'분</span></div>';
+  h+=D.oxySessions.slice(0,8).map(function(s){
+    var m=Math.round((new Date(s.end)-new Date(s.start))/6e4);
+    var d=(s.before&&s.after)?(s.after-s.before):null;
+    return '<div class="between" style="background:var(--hi);border-radius:12px;padding:10px 12px;margin-top:8px">'+
+      '<span class="xs dim">'+sd(s.day)+' '+ck(s.start)+'–'+ck(s.end)+(s.conc?' · '+s.conc+'%':'')+'</span>'+
+      '<span class="row num sm">'+(d!=null?'<span style="color:'+(d<0?'var(--calm)':'var(--watch)')+'">'+
+      (d>0?'+':'')+d+'</span>':'')+'<span>'+m+'분</span></span></div>'}).join('');
+  if(!D.oxySessions.length&&!D.oxyActive)
+    h+='<div class="xs faint" style="margin-top:10px">아직 산소 기록이 없습니다.</div>';
+  h+='</div>';
+
+  var g=D.medLog[today]||{};
+  h+='<div class="card"><div class="cap">오늘 투약 체크</div>'+
+    D.meds.map(function(m){var v=g[m.id]||0;
+      return '<div style="background:var(--hi);border-radius:14px;padding:12px;margin-bottom:8px">'+
+        '<div class="between"><div style="min-width:0"><div class="sm">'+esc(m.name)+'</div>'+
+        '<div class="xs faint">'+(esc(m.dose)||'용량 미입력')+(m.times?' · 하루 '+m.times+'회':'')+'</div></div>'+
+        '<div class="row"><button class="sbtn" data-act="med:'+m.id+':-1" aria-label="차감">−</button>'+
+        '<span class="sval" style="color:'+(m.times&&v>=m.times?'var(--calm)':'var(--text)')+'">'+
+        v+(m.times?'/'+m.times:'')+'</span>'+
+        '<button class="sbtn" data-act="med:'+m.id+':1" aria-label="추가">+</button></div></div>'+
+        '<input data-field="dose:'+m.id+'" class="xs" style="margin-top:8px;background:var(--panel);color:var(--dim)" '+
+        'placeholder="용량 · 감량 단계 메모 (예: 5mg 1일 1회, 2주 후 절반)" value="'+esc(m.dose)+'"></div>'}).join('')+
+    '<div class="xs faint" style="line-height:1.6">용량과 감량 일정은 담당 수의사 지시를 그대로 옮겨 적는 '+
+    '칸입니다. 스테로이드는 임의로 끊거나 줄이지 마세요.</div></div>';
+  return h;
+}
+
+/* ============ 차트 ============ */
+function byDay(){
+  var m={};
+  D.entries.forEach(function(e){
+    m[e.day]=m[e.day]||{day:e.day,b:[],ev:0,salb:0,oxy:0};
+    if(e.bpm!=null) m[e.day].b.push(e.bpm);
+    m[e.day].ev+=(e.effort||[]).length; m[e.day].salb+=e.salb||0; });
+  D.oxySessions.forEach(function(s){
+    m[s.day]=m[s.day]||{day:s.day,b:[],ev:0,salb:0,oxy:0};
+    m[s.day].oxy+=(new Date(s.end)-new Date(s.start))/6e4; });
+  return Object.keys(m).sort().slice(-21).map(function(k){var d=m[k];
+    return {label:sd(k),avg:d.b.length?Math.round(d.b.reduce(function(x,y){return x+y})/d.b.length):null,
+      max:d.b.length?Math.max.apply(null,d.b):null,ev:d.ev,salb:d.salb,oxy:Math.round(d.oxy)}});
+}
+function lineChart(rows){
+  var W=340,H=170,PL=28,PB=20,ymax=70;
+  if(!rows.some(function(r){return r.avg!=null}))
+    return '<div class="xs faint" style="padding:34px 0;text-align:center">호흡수를 두 번 이상 기록하면 추세선이 그려집니다.</div>';
+  var n=Math.max(rows.length-1,1);
+  var X=function(i){return PL+i*(W-PL-6)/n}, Y=function(v){return (H-PB)*(1-v/ymax)+4};
+  function path(key,color,w){
+    var segs=[],cur=[];
+    rows.forEach(function(r,i){ if(r[key]==null){ if(cur.length)segs.push(cur); cur=[]; }
+      else cur.push(X(i).toFixed(1)+','+Y(r[key]).toFixed(1)); });
+    if(cur.length)segs.push(cur);
+    return segs.map(function(s){return '<polyline points="'+s.join(' ')+'" fill="none" stroke="'+
+      color+'" stroke-width="'+w+'" stroke-linejoin="round"></polyline>'}).join('');
+  }
+  var g='';
+  [0,20,40,60].forEach(function(v){ g+='<line x1="'+PL+'" x2="'+W+'" y1="'+Y(v)+'" y2="'+Y(v)+
+    '" stroke="var(--line)" stroke-dasharray="2 4"></line>'+
+    '<text x="0" y="'+(Y(v)+4)+'" fill="var(--faint)" font-size="10" font-family="var(--mono)">'+v+'</text>'; });
+  g+='<line x1="'+PL+'" x2="'+W+'" y1="'+Y(D.settings.calmMax)+'" y2="'+Y(D.settings.calmMax)+
+     '" stroke="var(--calm)" stroke-dasharray="4 4"></line>';
+  g+='<line x1="'+PL+'" x2="'+W+'" y1="'+Y(D.settings.watchMax+1)+'" y2="'+Y(D.settings.watchMax+1)+
+     '" stroke="var(--urgent)" stroke-dasharray="4 4"></line>';
+  g+=path('max','var(--watch)',1.5)+path('avg','var(--calm)',2.5);
+  rows.forEach(function(r,i){ if(r.avg!=null) g+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(r.avg).toFixed(1)+
+    '" r="2.6" fill="var(--calm)"></circle>'; });
+  [0,rows.length-1].forEach(function(i){ if(rows[i]) g+='<text x="'+X(i)+'" y="'+H+
+    '" fill="var(--faint)" font-size="10" font-family="var(--mono)" text-anchor="'+
+    (i?'end':'start')+'">'+rows[i].label+'</text>'; });
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>';
+}
+function barChart(rows,keys,colors,unit){
+  var W=340,H=130,PL=28,PB=20;
+  var vmax=Math.max(1,Math.max.apply(null,rows.map(function(r){
+    return Math.max.apply(null,keys.map(function(k){return r[k]||0}))})));
+  var slot=(W-PL-6)/Math.max(rows.length,1), bw=Math.min(9,slot/(keys.length+.6));
+  var g='<line x1="'+PL+'" x2="'+W+'" y1="'+(H-PB)+'" y2="'+(H-PB)+'" stroke="var(--line)"></line>'+
+    '<text x="0" y="14" fill="var(--faint)" font-size="10" font-family="var(--mono)">'+vmax+unit+'</text>';
+  rows.forEach(function(r,i){ keys.forEach(function(k,j){
+    var v=r[k]||0; if(!v) return; var hh=(H-PB-8)*v/vmax;
+    g+='<rect x="'+(PL+i*slot+j*(bw+1.5)).toFixed(1)+'" y="'+(H-PB-hh).toFixed(1)+
+      '" width="'+bw.toFixed(1)+'" height="'+hh.toFixed(1)+'" rx="2" fill="'+colors[j]+'"></rect>'; }); });
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto">'+g+'</svg>';
+}
+function report(){
+  var cut=new Date(Date.now()-7*864e5);
+  var rec=D.entries.filter(function(e){return new Date(e.ts)>=cut});
+  var b=rec.filter(function(e){return e.bpm!=null}).map(function(e){return e.bpm});
+  var c={}; rec.forEach(function(e){(e.effort||[]).forEach(function(k){c[k]=(c[k]||0)+1})});
+  var om=D.oxySessions.filter(function(s){return new Date(s.start)>=cut})
+    .reduce(function(a,s){return a+(new Date(s.end)-new Date(s.start))/6e4},0);
+  var salb=rec.reduce(function(a,e){return a+(e.salb||0)},0);
+  var L=['최근 7일 요약 ('+dk(cut)+' ~ '+dk()+')',
+    (D.profile.name?D.profile.name+' · ':'')+'기록 '+rec.length+'건 · 호흡수 측정 '+b.length+'회',
+    b.length?'안정시 호흡수 평균 '+Math.round(b.reduce(function(x,y){return x+y})/b.length)+
+      ' / 최저 '+Math.min.apply(null,b)+' / 최고 '+Math.max.apply(null,b):'호흡수 측정 없음',
+    b.length?D.settings.watchMax+'회 초과 측정 '+b.filter(function(x){return x>D.settings.watchMax}).length+'회':'',
+    '증상 빈도: '+(Object.keys(c).length?Object.keys(c).sort(function(a,z){return c[z]-c[a]})
+      .map(function(k){var d=EFFORT.filter(function(e){return e.k===k})[0];return (d?d.l:k)+' '+c[k]+'회'}).join(', '):'없음'),
+    '응급 흡입(살부타몰) 총 '+salb+'퍼프','산소 사용 총 '+Math.round(om)+'분',
+    rec.filter(function(e){return e.note}).length?'메모: '+rec.filter(function(e){return e.note})
+      .slice(0,5).map(function(e){return sd(e.day)+' '+e.note}).join(' / '):''];
+  return L.filter(Boolean).join('\n');
+}
+function viewTrend(){
+  var rows=byDay();
+  return '<div class="card"><div class="cap">안정시 호흡수 추세</div>'+lineChart(rows)+
+    '<div class="row xs faint" style="gap:14px;margin-top:6px"><span style="color:var(--calm)">— 평균</span>'+
+    '<span style="color:var(--watch)">— 최고</span><span>점선: 안정 '+D.settings.calmMax+
+    ' / 위험 '+(D.settings.watchMax+1)+'</span></div></div>'+
+    '<div class="card"><div class="cap">증상 건수 · 응급 흡입</div>'+
+    barChart(rows,['ev','salb'],['var(--watch)','var(--urgent)'],'회')+
+    '<div class="row xs faint" style="gap:14px;margin-top:6px"><span style="color:var(--watch)">■ 증상</span>'+
+    '<span style="color:var(--urgent)">■ 응급 흡입</span></div></div>'+
+    '<div class="card"><div class="cap">산소 사용 시간</div>'+
+    barChart(rows,['oxy'],['var(--oxy)'],'분')+'</div>'+
+    '<div class="card"><div class="between" style="margin-bottom:10px">'+
+    '<span class="cap" style="margin:0">병원에 보여줄 요약</span>'+
+    '<button class="tag" data-act="copy" style="background:'+(copied?'var(--calm)':'var(--hi)')+
+    ';color:'+(copied?'var(--ground)':'var(--dim)')+'">'+(copied?'복사됨':'복사')+'</button></div>'+
+    '<textarea id="rep" readonly rows="10" class="xs dim" style="font-family:var(--mono);'+
+    'background:var(--hi)">'+esc(report())+'</textarea></div>';
+}
+
+/* ============ 화면: 기록 ============ */
+function viewLog(){
+  if(!D.entries.length) return '<div class="card" style="text-align:center;padding:40px 16px">'+
+    '<div class="sm dim">기록이 비어 있습니다.</div><div class="xs faint" style="margin-top:8px;line-height:1.6">'+
+    '호흡 탭에서 첫 측정을 남겨보세요. 하루 한 번, 자는 동안이 가장 정확합니다.</div></div>';
+  var g={}; D.entries.forEach(function(e){(g[e.day]=g[e.day]||[]).push(e)});
+  return Object.keys(g).sort().reverse().map(function(day){
+    return '<div class="xs faint num" style="margin:0 4px 8px">'+day+' · '+g[day].length+'건</div>'+
+    g[day].map(function(e){ var s=st(e.bpm);
+      var chips=(e.effort||[]).map(function(k){var d=EFFORT.filter(function(x){return x.k===k})[0];
+        var c=d&&d.s?'240,112,92':'240,180,75';
+        return '<span class="tag" style="background:rgba('+c+',.13);color:rgb('+c+')">'+(d?d.l:k)+'</span>'}).join(' ');
+      var meta=[]; if(e.flut)meta.push('플루티카손 '+e.flut+'퍼프');
+      if(e.salb)meta.push('<span style="color:var(--urgent)">살부타몰 '+e.salb+'퍼프</span>');
+      if(e.pred)meta.push('프레드니솔론 '+e.pred+'mg');
+      if(e.weight)meta.push(e.weight+'kg');
+      if(e.appetite){var a=APP.filter(function(x){return x.k===e.appetite})[0]; if(a)meta.push(a.l);}
+      if((e.trig||[]).length)meta.push('<span class="faint">자극 '+e.trig.map(function(k){
+        var t=TRIG.filter(function(x){return x.k===k})[0];return t?t.l:k}).join('·')+'</span>');
+      return '<div class="card" style="padding:12px"><div class="between">'+
+        '<div class="row" style="align-items:baseline;gap:12px">'+
+        '<span class="num" style="font-size:26px;color:'+s.c+'">'+(e.bpm!=null?e.bpm:'––')+'</span>'+
+        '<span class="xs faint num">'+ck(e.ts)+'</span>'+
+        '<span class="xs faint">'+(e.phase==='hospital'?'입원':'홈')+'</span></div>'+
+        '<button class="xs faint" data-act="del:'+e.id+'" aria-label="삭제">삭제</button></div>'+
+        (chips?'<div class="wrap" style="gap:5px;margin-top:8px">'+chips+'</div>':'')+
+        (meta.length?'<div class="xs dim" style="margin-top:8px;line-height:1.8">'+meta.join(' · ')+'</div>':'')+
+        (e.note?'<div class="sm" style="margin-top:8px">'+esc(e.note)+'</div>':'')+
+        (e.vet?'<div class="sm" style="margin-top:8px;background:var(--hi);border-radius:12px;'+
+          'padding:9px;color:var(--oxy)">병원: '+esc(e.vet)+'</div>':'')+'</div>'}).join('')}).join('');
+}
+
+/* ============ 설정 시트 ============ */
+function viewSheet(){
+  return '<div class="sheetbg" data-act="set:close"><div class="sheet" data-stop="1">'+
+    '<div class="between"><strong>설정</strong><button class="sm dim" data-act="set:close">닫기</button></div>'+
+    '<label class="lbl">고양이 이름</label>'+
+    '<input data-field="name" placeholder="이름" value="'+esc(D.profile.name)+'">'+
+    '<label class="lbl">기준 시작일 (입원일)</label>'+
+    '<input type="date" data-field="since" value="'+D.profile.since+'">'+
+    '<div class="row" style="margin-top:4px"><div style="flex:1"><label class="lbl">안정 상한 bpm</label>'+
+    '<input data-field="calmMax" inputmode="numeric" style="text-align:center;font-family:var(--mono);'+
+    'color:var(--calm)" value="'+D.settings.calmMax+'"></div>'+
+    '<div style="flex:1"><label class="lbl">주의 상한 bpm</label>'+
+    '<input data-field="watchMax" inputmode="numeric" style="text-align:center;font-family:var(--mono);'+
+    'color:var(--watch)" value="'+D.settings.watchMax+'"></div></div>'+
+    '<label class="lbl">측정 시간</label><div class="wrap">'+
+    [15,30,60].map(function(s){return chip('sec:'+s,D.settings.sec===s,s+'초','var(--oxy)')}).join('')+
+    '</div><div class="xs faint" style="margin-top:6px;line-height:1.6">30초가 15초보다 정확합니다. '+
+    '깊이 잘 때 길게 재보세요.</div>'+
+    '<label class="lbl">백업</label><div class="row">'+
+    '<button class="btn btn-ghost" data-act="export">파일로 내보내기</button>'+
+    '<button class="btn btn-ghost" data-act="import">불러오기</button></div>'+
+    '<div class="xs faint" style="margin-top:6px;line-height:1.6">기록은 이 브라우저에만 저장됩니다. '+
+    '폰을 바꾸거나 앱을 지우기 전에 내보내기로 파일을 남겨두세요.</div>'+
+    '<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">'+
+    (resetArm
+      ? '<div class="row"><button class="btn" data-act="set:reset" style="background:var(--urgent);color:var(--ground)">전부 삭제합니다</button>'+
+        '<button class="btn btn-ghost" data-act="set:unarm" style="width:auto;padding:14px 18px">취소</button></div>'
+      : '<button class="btn btn-ghost" data-act="set:arm" style="color:var(--urgent)">기록 전체 초기화</button>')+
+    '</div></div></div>';
+}
+
+/* ============ 온보딩 ============ */
+function viewIntro(){
+  var nm=esc(D.profile.name);
+  if(intro.step===0){
+    return '<div class="intro">'+
+      '<div class="orb rise d1"></div>'+
+      '<h1 class="introH rise d2">천천히, 같이 해봐요</h1>'+
+      '<p class="introP rise d3">여기는 아이의 숨을 적어두는 곳이에요.<br>먼저 이름을 알려주세요.</p>'+
+      '<input class="rise d4" data-field="introName" placeholder="고양이 이름" value="'+nm+'" '+
+      'style="text-align:center;font-size:17px;padding:15px">'+
+      '<button class="btn btn-primary rise d5" style="margin-top:14px" data-act="intro:next">다음</button>'+
+      '<button class="xs faint rise d5" style="margin-top:18px" data-act="intro:skip">나중에 할게요</button>'+
+      '</div>';
+  }
+  if(intro.step===1){
+    var ready=intro.taps>=5;
+    return '<div class="intro">'+
+      '<p class="introP rise d1" style="margin-bottom:26px">'+(nm?nm+'이':'아이')+'가 잘 때<br>'+
+      '가슴이 오르내리는 걸 한 번으로 셉니다.<br>'+
+      '<span class="faint">아래 원이 숨 쉬는 리듬이에요.<br>맞춰서 탭해보세요.</span></p>'+
+      '<button id="tapOrb" class="tapOrb rise d2" data-act="intro:tap" aria-label="연습해서 탭하기">'+
+      '<span id="tapCount" class="num" style="font-size:44px">'+intro.taps+'</span></button>'+
+      '<p id="tapHint" class="introP rise d3" style="margin-top:26px">'+
+      (ready?'바로 이렇게 세면 돼요. 실제로는 15초만.':'다섯 번만 해볼까요')+'</p>'+
+      '<button id="tapNext" class="btn btn-primary" data-act="intro:next" '+
+      'style="opacity:'+(ready?1:.25)+';pointer-events:'+(ready?'auto':'none')+'">'+
+      '잘했어요, 다음</button></div>';
+  }
+  return '<div class="intro">'+
+    '<div class="orb rise d1" style="width:108px;height:108px;margin-bottom:22px"></div>'+
+    '<h1 class="introH rise d2">'+(nm?nm+'이':'우리 아이')+' 숨이<br>편해지도록</h1>'+
+    '<p class="introP rise d3">숨이 가쁜 날도, 한결 나은 날도 있을 거예요.<br>'+
+    '하루 한 번만 적어두면 흐름이 보이고,<br>병원에서 할 말도 또렷해집니다.</p>'+
+    '<p class="introP rise d4" style="color:var(--calm)">혼자 다 기억하려 애쓰지 않아도 돼요.<br>'+
+    '여기 같이 적어둘게요.</p>'+
+    '<button class="btn btn-primary rise d5" data-act="intro:done">시작하기</button></div>';
+}
+
+/* ============ 렌더 ============ */
+function render(){
+  var app=document.getElementById('app'), nav=document.querySelector('nav');
+  if(!D.profile.onboarded && !D.entries.length){
+    nav.style.display='none'; app.innerHTML=viewIntro(); return; }
+  nav.style.display='';
+  var h='<div class="between" style="margin-bottom:16px">'+
+    '<div style="display:flex;background:var(--panel);border-radius:999px;padding:4px">'+
+    [['hospital','입원중'],['home','홈케어']].map(function(p){
+      var on=D.profile.phase===p[0];
+      return '<button data-act="phase:'+p[0]+'" style="border-radius:999px;padding:7px 16px;font-size:14px;'+
+        'background:'+(on?'var(--hi)':'transparent')+';color:'+(on?'var(--text)':'var(--faint)')+'">'+p[1]+'</button>'}).join('')+
+    '</div><button data-act="set:open" aria-label="설정" style="width:40px;height:40px;border-radius:50%;'+
+    'background:var(--panel);color:var(--dim);font-size:17px">⚙</button></div>';
+  if(warn) h+='<div class="banner" style="margin-bottom:12px;background:rgba(240,180,75,.12);color:var(--watch)">'+warn+'</div>';
+  h+= tab==='today'?viewToday(): tab==='oxy'?viewOxy(): tab==='trend'?viewTrend(): viewLog();
+  h+='<p class="xs faint" style="margin:24px 4px 0;line-height:1.8">이 앱은 관찰 기록용입니다. 진단이나 '+
+     '용량 결정을 대신하지 않습니다. 개구호흡, 복부호흡, 잇몸 색 변화가 보이면 기록보다 병원이 먼저입니다.</p>';
+  h+= sheet?viewSheet():'';
+  app.innerHTML=h;
+  document.querySelectorAll('nav button').forEach(function(b){
+    b.className = b.dataset.act==='tab:'+tab ? 'on' : ''; });
+  if(tab==='today') paintBC();
+  if(tab==='oxy'){ clearInterval(oxyTimer);
+    if(D.oxyActive) oxyTimer=setInterval(function(){var el=document.getElementById('oxyClock');
+      if(el) el.textContent=hms(Date.now()-new Date(D.oxyActive.start)); else clearInterval(oxyTimer);},1000); }
+}
+
+/* 재렌더 전에 입력창 값 보존 */
+function sync(){
+  document.querySelectorAll('[data-field]').forEach(function(el){
+    var f=el.dataset.field, v=el.value;
+    if(f==='manual'){ draft.bpm = v?Number(v):null; }
+    else if(f==='weight'||f==='note'||f==='vet'){ draft[f]=v; }
+    else if(f==='oxyBefore'){ draft.oxyBefore=v } else if(f==='oxyConc'){ draft.oxyConc=v }
+    else if(f==='oxyAfter'){ draft.oxyAfter=v }
+    else if(f==='name'||f==='introName'){ D.profile.name=v.trim() } else if(f==='since'){ if(v) D.profile.since=v }
+    else if(f==='calmMax'){ D.settings.calmMax=Number(v)||0 }
+    else if(f==='watchMax'){ D.settings.watchMax=Number(v)||0 }
+    else if(f.indexOf('dose:')===0){ var id=f.slice(5);
+      D.meds.forEach(function(m){ if(m.id===id) m.dose=v; }); }
+  });
+}
+
+/* ============ 이벤트 ============ */
+document.addEventListener('click',function(ev){
+  var el=ev.target.closest('[data-act]'); if(!el) return;
+  if(el.classList.contains('sheetbg') && ev.target!==el) return;
+  var a=el.dataset.act, part=a.split(':');
+  sync();
+
+  if(a==='intro:tap'){ intro.taps++;
+    var tc=document.getElementById('tapCount');
+    if(tc){ tc.className='num pop'; tc.textContent=intro.taps;
+      setTimeout(function(){ if(tc) tc.className='num'; },160); }
+    if(intro.taps>=5){
+      var tn=document.getElementById('tapNext');
+      if(tn){ tn.style.opacity=1; tn.style.pointerEvents='auto'; }
+      var th=document.getElementById('tapHint');
+      if(th) th.textContent='바로 이렇게 세면 돼요. 실제로는 15초만.'; }
+    return; }
+  else if(a==='intro:next'){ intro.step++; if(intro.step>2) intro.step=2; save(); }
+  else if(a==='intro:skip'||a==='intro:done'){ D.profile.onboarded=true; save(); }
+  else if(part[0]==='tab'){ tab=part[1]; }
+  else if(part[0]==='phase'){ D.profile.phase=part[1]; save(); }
+  else if(a==='bc'){ if(bc.phase==='running'){ bc.taps++; paintBC(); return; } bcStart(); return; }
+  else if(a==='bc:accept'){ draft.bpm=Math.round(bc.taps*(60/D.settings.sec));
+    bc.phase='idle'; bc.taps=0; clearInterval(bc.timer); }
+  else if(a==='bc:discard'){ bc.phase='idle'; bc.taps=0; clearInterval(bc.timer); }
+  else if(part[0]==='chip'){
+    if(part[1]==='appetite') draft.appetite = draft.appetite===part[2]?'':part[2];
+    else { var arr=part[1]==='effort'?draft.effort:draft.trig, i=arr.indexOf(part[2]);
+      if(i>=0) arr.splice(i,1); else arr.push(part[2]); } }
+  else if(part[0]==='step'){ var f=part[1], d=Number(part.slice(2).join(':'));
+    draft[f]=Math.max(0,Math.round((( draft[f]||0)+d)*10)/10); }
+  else if(a==='save'){
+    var b=draft.bpm;
+    D.entries.unshift({id:'e'+Date.now(),ts:new Date().toISOString(),day:dk(),phase:D.profile.phase,
+      bpm:(b!=null&&!isNaN(b))?b:null,effort:draft.effort.slice(),trig:draft.trig.slice(),
+      appetite:draft.appetite,flut:draft.flut,salb:draft.salb,pred:draft.pred,
+      weight:draft.weight?Number(draft.weight):null,note:(draft.note||'').trim(),vet:(draft.vet||'').trim()});
+    draft={bpm:null,effort:[],trig:[],appetite:'',flut:0,salb:0,pred:0,weight:'',note:'',vet:''};
+    save(); savedFlash=true; setTimeout(function(){savedFlash=false;render()},1600); }
+  else if(a==='oxy:start'){ D.oxyActive={start:new Date().toISOString(),
+      conc:draft.oxyConc?Number(draft.oxyConc):null, before:draft.oxyBefore?Number(draft.oxyBefore):null};
+    draft.oxyConc=''; draft.oxyBefore=''; save(); }
+  else if(a==='oxy:stop'){ if(D.oxyActive){
+      D.oxySessions.unshift({id:'o'+Date.now(),start:D.oxyActive.start,end:new Date().toISOString(),
+        day:dk(new Date(D.oxyActive.start)),conc:D.oxyActive.conc,before:D.oxyActive.before,
+        after:draft.oxyAfter?Number(draft.oxyAfter):null});
+      D.oxyActive=null; draft.oxyAfter=''; save(); } }
+  else if(part[0]==='med'){ var id=part[1], d2=Number(part[2]), t=dk();
+    D.medLog[t]=D.medLog[t]||{};
+    D.medLog[t][id]=Math.max(0,Math.min(12,(D.medLog[t][id]||0)+d2)); save(); }
+  else if(part[0]==='del'){ var did=a.slice(4);
+    D.entries=D.entries.filter(function(e){return e.id!==did}); save(); }
+  else if(a==='copy'){ var ta=document.getElementById('rep');
+    if(ta){ ta.select(); var ok=false;
+      try{ ok=document.execCommand('copy') }catch(e){}
+      if(navigator.clipboard) navigator.clipboard.writeText(ta.value).catch(function(){});
+      copied=true; setTimeout(function(){copied=false;render()},1600); } }
+  else if(a==='set:open'){ sheet=true; }
+  else if(a==='set:close'){ sheet=false; resetArm=false; save(); }
+  else if(a==='set:arm'){ resetArm=true; }
+  else if(a==='set:unarm'){ resetArm=false; }
+  else if(a==='set:reset'){ D=JSON.parse(JSON.stringify(DEF)); sheet=false; resetArm=false; save(); }
+  else if(part[0]==='sec'){ D.settings.sec=Number(part[1]); save(); }
+  else if(a==='export'){ doExport(); return; }
+  else if(a==='import'){ doImport(); return; }
+  render();
+});
+document.addEventListener('change',function(ev){
+  if(ev.target.dataset && ev.target.dataset.field){ sync(); save(); }
+});
+
+/* ============ 백업 ============ */
+function doExport(){
+  var b=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
+  var u=URL.createObjectURL(b), a=document.createElement('a');
+  a.href=u; a.download='천식기록-'+dk()+'.json'; document.body.appendChild(a); a.click();
+  setTimeout(function(){URL.revokeObjectURL(u);a.remove()},500);
+}
+function doImport(){
+  var inp=document.createElement('input'); inp.type='file'; inp.accept='.json,application/json';
+  inp.onchange=function(){ var f=inp.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){ try{ var o=JSON.parse(r.result);
+        if(!o.entries) throw 0;
+        if(!confirm('불러오면 현재 기록을 덮어씁니다. 계속할까요?')) return;
+        D=Object.assign(JSON.parse(JSON.stringify(DEF)),o);
+        D.settings=Object.assign({},DEF.settings,D.settings||{});
+        sheet=false; save(); render();
+      }catch(e){ warn='이 파일은 이 앱의 백업 파일이 아닙니다.'; render(); } };
+    r.readAsText(f); };
+  inp.click();
+}
+
+save(); render();
+</script>
+</body>
+</html>
